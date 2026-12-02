@@ -8,7 +8,7 @@ properties stop changing?
 ## Method
 
 - Molecules: benzoic acid (rigid), n-octanol and decanol (flexible chains)
-- Pool: 500 conformers per molecule (RDKit ETKDGv3, seed 0), optimized with MMFF94
+- Pool: 500 conformers per molecule (RDKit ETKDGv3, seed 42), optimized with MMFF94; subsampling seed 42
 - Subsampling: N = 5, 10, 25, 50, 100, 250, 500; 10 random draws from 500 conformer pool per N. A converged N of 500 means no convergence within the tested range
 - Deduplication within each subset: `RMSDFilter(cutoff=0.5 Å, heavy_atoms_only=True)`,
   keeping the lowest-energy conformer of each group; via EnsembleLab functions
