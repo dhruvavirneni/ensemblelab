@@ -62,3 +62,6 @@ packages = ["src/ensemblelab"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = ["-ra"]
+markers = [
+	"slow: long-running regression tests (deselect with -m \"not slow\")",
+]

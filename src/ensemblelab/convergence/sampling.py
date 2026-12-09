@@ -48,7 +48,7 @@ from ensemblelab.analysis.geometry import (
 )
 from ensemblelab.analysis.populations import DEFAULT_TEMPERATURE_K, analyze_populations
 from ensemblelab.filters import RMSDFilter
-from ensemblelab.generators import Conformer, Ensemble, generate
+from ensemblelab.generators import Conformer, Ensemble, generate, sync_rdkit_from_atoms
 
 ConformerDescriptor = Callable[[Chem.Mol, Conformer], float]
 """A per-conformer observable: ``(molecule, conformer) -> float``."""
@@ -86,9 +86,16 @@ def load_or_build_pool(
 
 	The cache file is ``{cache_dir}/{name with spaces as _}_{pool_size}_{tag}.pkl``,
 	where ``tag`` joins the optimizers' ``method`` names with ``_`` (for example
-	``n-octanol_500_MMFF.pkl``). If the file exists it is unpickled and returned
-	unchanged; otherwise ``generate(smiles, n_confs=pool_size)`` is optimized
-	with ``HierarchicalOptimizer(optimizers)`` and pickled to that path.
+	``n-octanol_500_MMFF.pkl``). If the file exists it is unpickled; otherwise
+	``generate(smiles, n_confs=pool_size)`` is optimized with
+	``HierarchicalOptimizer(optimizers)`` and pickled to that path.
+
+	After unpickling, every pool conformer's RDKit coordinates are rewritten
+	from its ASE ``Atoms`` with :func:`~ensemblelab.generators.sync_rdkit_from_atoms`.
+	ASE positions are the source of truth: RDKit's default pickle format stores
+	conformer coordinates as float32, while ASE keeps float64, so without this
+	step descriptors that read RDKit coordinates (asphericity, eccentricity)
+	would differ slightly (about 1e-8) between a fresh and a cached pool.
 
 	Notes
 	-----
@@ -102,7 +109,10 @@ def load_or_build_pool(
 	tag = "_".join(optimizer.method for optimizer in optimizers)
 	path = Path(cache_dir) / f"{name.replace(' ', '_')}_{pool_size}_{tag}.pkl"
 	if path.exists():
-		return pickle.loads(path.read_bytes())
+		pool = pickle.loads(path.read_bytes())
+		for conformer in pool.conformers:
+			sync_rdkit_from_atoms(pool.molecule, conformer.id, conformer.atoms)
+		return pool
 	pool = HierarchicalOptimizer(optimizers).optimize(generate(smiles, n_confs=pool_size))
 	path.parent.mkdir(parents=True, exist_ok=True)
 	path.write_bytes(pickle.dumps(pool))

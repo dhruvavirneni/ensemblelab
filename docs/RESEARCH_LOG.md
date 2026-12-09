@@ -112,3 +112,24 @@ catalyst flexibility
 dynamic effects
 
 And suddenly EnsembleLab's conformational analysis becomes directly relevant to chemical reactivity.
+
+# Entry 5
+## Goal(s): Move the convergence study engine into the library and check it reproduces the committed results
+
+## What I tried:
+- Moved the notebook's study functions into `ensemblelab.convergence.sampling` and added a regression test against `experiments/data/results/convergence_study.csv` (rtol 1e-10).
+
+## Problems:
+- The regression test failed, and so did the unchanged notebook code: asphericity and eccentricity of benzoic acid and decanol differed from the CSV by up to about 2e-8 (absolute). Every other metric, and all of n-octanol, matched.
+- Cause: RDKit's default pickle stores conformer coordinates as float32, while ASE `Atoms` keep float64. After loading a cached pool the two differ by up to about 2e-7 Å. Asphericity and eccentricity read RDKit coordinates; radius of gyration and max distance read ASE coordinates.
+- The committed CSV mixed both precisions: the benzoic acid and decanol rows were computed from in-memory (float64) pools in the run that first built them, and the n-octanol rows from its already-cached (float32) pool. Restoring float64 RDKit coordinates reproduced the benzoic acid and decanol rows bit-for-bit.
+
+## Decisions:
+- ASE positions are the source of truth. `load_or_build_pool` now rewrites RDKit coordinates from ASE (`sync_rdkit_from_atoms`) after unpickling, so fresh and cached pools give identical results.
+- Regenerated `convergence_study.csv` from the committed cached pools (not rebuilt) with the notebook settings (N = 5 to 500, 10 draws, seed 0, 298.15 K, 3.0 kcal/mol window, 0.5 Å heavy-atom dedup). The figures were not regenerated.
+
+## Observations:
+- 122 of 1464 values changed, all n-octanol asphericity (61) and eccentricity (61); max absolute change 6.0e-9, max relative change 7.4e-9. Benzoic acid and decanol rows are unchanged. These changes are far below the 1% convergence tolerance, so the converged-N conclusions are unaffected.
+
+## Next Steps:
+- Hand-written convergence criteria module (`convergence/criteria.py`).

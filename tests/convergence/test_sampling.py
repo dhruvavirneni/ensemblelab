@@ -1,10 +1,13 @@
 """Tests for the subsampling convergence study engine."""
 
+from pathlib import Path
+
+import numpy as np
 import pytest
 
 pd = pytest.importorskip("pandas")
 
-from ensemblelab.analysis.geometry import analyze_geometry
+from ensemblelab.analysis.geometry import analyze_geometry, asphericity, eccentricity
 from ensemblelab.convergence.sampling import (
 	DEFAULT_CONFORMER_DESCRIPTORS,
 	conformer_table,
@@ -15,6 +18,23 @@ from ensemblelab.convergence.sampling import (
 from ensemblelab.generators import generate
 from ensemblelab.optimizers import MMFFOptimizer
 
+EXPERIMENTS = Path(__file__).resolve().parents[2] / "experiments"
+CACHE_DIR = EXPERIMENTS / "data" / "processed" / "convergence"
+REFERENCE_CSV = EXPERIMENTS / "data" / "results" / "convergence_study.csv"
+# Molecules in the order the notebook runs them (RUN) to produce the reference CSV.
+STUDY_MOLECULES = {
+	"n-octanol": "CCCCCCCCO",
+	"benzoic acid": "OC(=O)c1ccccc1",
+	"decanol": "CCCCCCCCCCO",
+}
+STUDY_SETTINGS = {
+	"sample_sizes": [5, 10, 25, 50, 100, 250, 500],
+	"n_draws": 10,
+	"seed": 0,
+	"temperature": 298.15,
+	"window": 3.0,
+	"dedup_cutoff": 0.5,
+}
 METRICS = [
 	"radius_of_gyration",
 	"asphericity",
@@ -107,3 +127,53 @@ def test_load_or_build_pool_builds_then_reuses_cache(tmp_path):
 	cached = load_or_build_pool("ethanol test", "CCO", 3, [MMFFOptimizer()], tmp_path)
 	assert [c.energy for c in cached.conformers] == [c.energy for c in pool.conformers]
 
+
+def test_cached_pool_rdkit_coordinates_equal_ase_positions(tmp_path):
+	"""A pickle round-trip followed by load restores float64 RDKit coordinates from ASE.
+
+	RDKit's default pickle stores conformer coordinates as float32; the loaded
+	pool must not depend on that, so fresh and cached pools give identical
+	RDKit-coordinate descriptors.
+	"""
+	fresh = load_or_build_pool("butanol", "CCCCO", 4, [MMFFOptimizer()], tmp_path)
+	cached = load_or_build_pool("butanol", "CCCCO", 4, [MMFFOptimizer()], tmp_path)
+
+	assert cached is not fresh
+	for conformer in cached.conformers:
+		rdkit_positions = cached.molecule.GetConformer(conformer.id).GetPositions()
+		assert rdkit_positions.dtype == np.float64
+		assert np.array_equal(rdkit_positions, conformer.atoms.positions)
+	for fresh_conformer, cached_conformer in zip(fresh.conformers, cached.conformers):
+		assert np.array_equal(fresh_conformer.atoms.positions, cached_conformer.atoms.positions)
+		assert asphericity(fresh.molecule, fresh_conformer) == asphericity(cached.molecule, cached_conformer)
+		assert eccentricity(fresh.molecule, fresh_conformer) == eccentricity(cached.molecule, cached_conformer)
+
+
+@pytest.mark.slow
+def test_subsample_study_reproduces_committed_results():
+	"""The library engine reproduces the committed results row for row (about 8 minutes)."""
+	if not REFERENCE_CSV.exists() or not all(
+		any(CACHE_DIR.glob(f"{name.replace(' ', '_')}_500_MMFF*.pkl")) for name in STUDY_MOLECULES
+	):
+		pytest.skip("committed convergence pools or reference CSV are unavailable")
+
+	frames = []
+	for name, smiles in STUDY_MOLECULES.items():
+		pool = load_or_build_pool(name, smiles, 500, [MMFFOptimizer()], CACHE_DIR)
+		table = conformer_table(pool)
+		frames.append(subsample_study(name, pool, table, **STUDY_SETTINGS))
+	actual = pd.concat(frames, ignore_index=True)
+	expected = pd.read_csv(REFERENCE_CSV, float_precision="round_trip")
+
+	assert list(actual.columns) == list(expected.columns)
+	assert len(actual) == len(expected)
+	for column in ["molecule", "metric"]:
+		assert actual[column].tolist() == expected[column].tolist()
+	for column in ["N", "draw"]:
+		assert actual[column].astype(int).tolist() == expected[column].astype(int).tolist()
+	actual_values = actual["value"].astype(float).to_numpy()
+	expected_values = expected["value"].astype(float).to_numpy()
+	assert not np.isnan(expected_values).any()
+	close = np.isclose(actual_values, expected_values, rtol=1e-10, atol=0.0)
+	mismatches = actual.loc[~close].assign(expected=expected_values[~close])
+	assert close.all(), f"{(~close).sum()} values differ:\n{mismatches.to_string()}"

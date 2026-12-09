@@ -14,8 +14,20 @@ All notable changes to EnsembleLab are recorded here. The format follows
   notebook globals (temperature, energy window, seed, sample sizes, draws,
   RMSD deduplication cutoff) are explicit arguments with the same defaults.
   It is bit-identical to the notebook functions it replaces. Requires pandas.
+  A slow regression test reproduces the committed
+  `experiments/data/results/convergence_study.csv`.
 - Per-conformer geometry functions `radius_of_gyration`, `asphericity`,
   `eccentricity`, and `max_distance` in `ensemblelab.analysis.geometry`.
+
+### Fixed
+
+- **Cached pool precision:** RDKit's default pickle stores conformer
+  coordinates as float32, so cached pools had RDKit coordinates up to about
+  2e-7 Å away from their float64 ASE positions. `load_or_build_pool` now
+  restores RDKit coordinates from ASE after unpickling.
+  `experiments/data/results/convergence_study.csv` was regenerated from the
+  committed pools: 122 n-octanol asphericity/eccentricity values changed by
+  at most 6e-9 (see `docs/RESEARCH_LOG.md`, Entry 5).
 
 ### Changed
 
