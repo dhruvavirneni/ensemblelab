@@ -29,3 +29,8 @@ def test_deprecated_convergence_module_reexports_analysis(module, name, implemen
 	assert "deprecated" in shim.__doc__.lower()
 	assert "0.4.0" in shim.__doc__
 
+
+def test_convergence_package_import_does_not_require_sampling_dependencies():
+	package = importlib.import_module("ensemblelab.convergence")
+
+	assert "sampling" in package.__doc__

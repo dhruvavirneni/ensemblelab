@@ -89,7 +89,7 @@ ion.charge   # -1
 | Optimizers and backend setup | [docs/optimization.md](docs/optimization.md) |
 | Filters | [docs/filtering.md](docs/filtering.md) |
 | RMSD and clustering analysis | [docs/analysis.md](docs/analysis.md) |
-| Convergence metrics | [docs/convergence.md](docs/convergence.md) |
+| Ensemble metrics and the convergence study engine | [docs/convergence.md](docs/convergence.md) |
 | Display (`show()`) | [docs/display.md](docs/display.md) |
 
 The [`docs/`](docs/) folder is updated during development and is the most current reference. The [wiki](https://github.com/dhruvavirneni/ensemblelab/wiki) receives periodic batch updates and may lag behind.

@@ -1,4 +1,11 @@
-"""Structural geometry metrics for molecular conformational ensembles."""
+"""Structural geometry metrics for molecular conformational ensembles.
+
+:func:`analyze_geometry` reports radius of gyration and SASA for an ensemble or
+an ordered subset of it. The per-conformer functions :func:`radius_of_gyration`,
+:func:`asphericity`, :func:`eccentricity` and :func:`max_distance` share the
+signature ``(molecule, conformer) -> float``, so they can be used as pluggable
+per-conformer observables (see :func:`ensemblelab.convergence.sampling.conformer_table`).
+"""
 
 from __future__ import annotations
 
@@ -65,6 +72,21 @@ def _calculation_molecule(molecule: Chem.Mol, conformer: Conformer) -> Chem.Mol:
 	except (IndexError, OverflowError, RuntimeError, TypeError) as exc:
 		raise ValueError(f"could not prepare coordinates for RDKit: {exc}") from exc
 	return calculation_molecule
+
+
+def _radius_of_gyration_value(calculation_molecule: Chem.Mol) -> float:
+	"""Mass-weighted radius of gyration of conformer 0 of a private molecule copy."""
+	radius_of_gyration = float(
+		Descriptors3D.RadiusOfGyration(
+			calculation_molecule,
+			confId=0,
+			useAtomicMasses=True,
+			force=True,
+		)
+	)
+	if not math.isfinite(radius_of_gyration):
+		raise ValueError("calculation returned a non-finite value.")
+	return radius_of_gyration
 
 
 def _sasa_radii(molecule: Chem.Mol) -> list[float]:
@@ -191,16 +213,7 @@ def analyze_geometry(
 			continue
 
 		try:
-			radius_of_gyration = float(
-				Descriptors3D.RadiusOfGyration(
-					calculation_molecule,
-					confId=0,
-					useAtomicMasses=True,
-					force=True,
-				)
-			)
-			if not math.isfinite(radius_of_gyration):
-				raise ValueError("calculation returned a non-finite value.")
+			radius_of_gyration = _radius_of_gyration_value(calculation_molecule)
 			row["radius_of_gyration_A"] = radius_of_gyration
 			row["radius_of_gyration_valid"] = True
 			row["radius_of_gyration_status"] = "valid"
@@ -271,4 +284,60 @@ def analyze_geometry(
 	return {"conformers": rows, "summary": summary}
 
 
-__all__ = ["analyze_geometry"]
+def radius_of_gyration(molecule: Chem.Mol, conformer: Conformer) -> float:
+	"""Mass-weighted radius of gyration of one conformer, in angstroms.
+
+	Uses the conformer's ASE coordinates on a private RDKit copy of
+	``molecule``, over all atoms including explicit hydrogens. This is the same
+	calculation as the ``radius_of_gyration_A`` field of
+	:func:`analyze_geometry`, and returns an identical value.
+
+	Raises
+	------
+	ValueError
+		If the coordinates are missing, non-finite, or do not match the atom
+		order of ``molecule``, or if RDKit returns a non-finite value. (Where
+		this function raises, :func:`analyze_geometry` reports the conformer
+		as invalid with ``radius_of_gyration_A = None``.)
+	"""
+	return _radius_of_gyration_value(_calculation_molecule(molecule, conformer))
+
+
+def asphericity(molecule: Chem.Mol, conformer: Conformer) -> float:
+	"""RDKit mass-weighted asphericity of one conformer (dimensionless, 0-1).
+
+	Calls ``Descriptors3D.Asphericity(molecule, confId=conformer.id)``, so it
+	reads the RDKit conformer with the same ID in ``molecule`` (kept in sync
+	with the ASE coordinates by the ``Ensemble`` invariants). 0 corresponds to
+	a spherical-top distribution of mass.
+	"""
+	return float(Descriptors3D.Asphericity(molecule, confId=conformer.id))
+
+
+def eccentricity(molecule: Chem.Mol, conformer: Conformer) -> float:
+	"""RDKit mass-weighted eccentricity of one conformer (dimensionless, 0-1).
+
+	Calls ``Descriptors3D.Eccentricity(molecule, confId=conformer.id)``, so it
+	reads the RDKit conformer with the same ID in ``molecule``.
+	"""
+	return float(Descriptors3D.Eccentricity(molecule, confId=conformer.id))
+
+
+def max_distance(molecule: Chem.Mol, conformer: Conformer) -> float:
+	"""Largest interatomic distance in one conformer, in angstroms.
+
+	Computed from the conformer's ASE coordinates over all atoms, including
+	explicit hydrogens. ``molecule`` is unused; it is accepted so the function
+	has the common per-conformer signature.
+	"""
+	xyz = conformer.atoms.positions
+	return float(np.linalg.norm(xyz[:, None] - xyz[None], axis=-1).max())
+
+
+__all__ = [
+	"analyze_geometry",
+	"asphericity",
+	"eccentricity",
+	"max_distance",
+	"radius_of_gyration",
+]

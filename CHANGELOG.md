@@ -6,6 +6,17 @@ All notable changes to EnsembleLab are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Convergence study engine:** `ensemblelab.convergence.sampling`, moved out of
+  the pilot notebook: `load_or_build_pool`, `conformer_table` (pluggable
+  per-conformer descriptors), `subset_metrics`, and `subsample_study`. Former
+  notebook globals (temperature, energy window, seed, sample sizes, draws,
+  RMSD deduplication cutoff) are explicit arguments with the same defaults.
+  It is bit-identical to the notebook functions it replaces. Requires pandas.
+- Per-conformer geometry functions `radius_of_gyration`, `asphericity`,
+  `eccentricity`, and `max_distance` in `ensemblelab.analysis.geometry`.
+
 ### Changed
 
 - **Package layout:** every conformer/ensemble metric now lives in
