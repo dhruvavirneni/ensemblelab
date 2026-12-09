@@ -55,7 +55,7 @@ Optional backends are imported only when used, so `import ensemblelab` always wo
 ```python
 from ensemblelab import RMSDFilter, generate
 from ensemblelab.optimizers import MMFFOptimizer
-from ensemblelab.convergence.populations import analyze_populations
+from ensemblelab.analysis.populations import analyze_populations
 
 ens = generate("CCCCO", n_confs=50)                              # 1-butanol
 ens = MMFFOptimizer().optimize(ens)                              # energies in kcal/mol

@@ -38,13 +38,19 @@ For each sampling size, I will calculate metrics such as minimum energy, pairwis
  7. test ML model, using molecule input and other quick molecular metrics like logP, etc. etc. as parameters and outputting optimal n (sample size) for effectively using this molecule for ensemble analysis
  8. possibly build a web app interface that maintains records of ML analyses conducted and runs new ones to output n if an inputted molecule hasn't been analyzed by anyone yet (much later)
 
+# Package layout
+
+* `ensemblelab.analysis` holds every metric that describes a conformer or an ensemble (energies, populations, entropy, geometry, torsions). These functions accept an `Ensemble` and an optional ordered subset of its conformers; they have no notion of sample size, subsets drawn for a study, or repeated draws.
+* `ensemblelab.convergence` holds only the sampling-convergence machinery, which calls `analysis`.
+* `ensemblelab.convergence.energies`, `.populations`, `.entropy`, `.geometry`, and `.torsions` are deprecated re-exports of the `analysis` functions below and will be removed in 0.4.0.
+
 # Ensemble-wide analysis modules (to be tracked by convergenced analysis)
 ## Conformer Energies
 
 ### Metric identity and scope
 
 * **Metric:** Per-conformer relative energy and ensemble energy distribution/statistics.
-* **Implementation:** `ensemblelab.convergence.energies.analyze_energies`.
+* **Implementation:** `ensemblelab.analysis.energies.analyze_energies`.
 * **Scope:** One supplied `Ensemble`, or an ordered subset of its conformers. This function analyzes energies only; it does not calculate Boltzmann populations, entropy, cluster statistics, plots, or convergence criteria.
 * **Purpose in convergence runs:** Re-run the analysis on successive ensemble prefixes or subsets to obtain comparable minimum-energy and distribution summaries. A stable minimum is only one convergence signal and does not establish adequate conformational-space coverage.
 
@@ -89,7 +95,7 @@ Only explicitly declared kcal/mol energies are analyzed. Other units require a d
 ### Metric identity and scope
 
 * **Metric:** Energy-derived conformer weights, normalized populations, population entropy, and conformer-level effective ensemble size.
-* **Implementation:** `ensemblelab.analysis.populations.analyze_populations`, re-exported from `ensemblelab.convergence.populations`.
+* **Implementation:** `ensemblelab.analysis.populations.analyze_populations`.
 * **Scope:** One `Ensemble`, or an optional ordered subset of its conformers. This does not calculate cluster-level populations, geometry, torsions, or convergence criteria.
 * **Interpretation:** These are Boltzmann estimates from the supplied conformer energies, not necessarily experimentally accurate solution populations. Effective size counts weighted conformer records, not distinct structural states.
 
@@ -131,7 +137,7 @@ Ordinary Boltzmann weighting of optimized conformer energies assumes equal degen
 ### Metric identity and scope
 
 * **Metric:** Shannon entropy and effective ensemble size from conformer populations, compared with entropy and effective size after aggregating populations by structural cluster.
-* **Implementation:** `ensemblelab.convergence.entropy.analyze_entropy`, using the reusable `ensemblelab.analysis.entropy.entropy_statistics` function.
+* **Implementation:** `ensemblelab.analysis.ensemble_entropy.analyze_entropy`, using the reusable `ensemblelab.analysis.entropy.entropy_statistics` function. (`analyze_entropy` lives in its own module because it depends on `analysis.clusters`, which imports `analysis.entropy`.)
 * **Population source:** Boltzmann populations from `ensemblelab.analysis.populations.analyze_populations`; no separate entropy-specific weighting implementation is used.
 * **Scope:** One `Ensemble` or an ordered conformer subset. This analysis does not generate a new clustering algorithm, population model, or convergence curve.
 
@@ -172,7 +178,7 @@ Conformer-level entropy can be inflated by redundant near-duplicate structures. 
 ### Metric identity and definitions
 
 * **Metrics:** Mass-weighted radius of gyration and solvent-accessible surface area (SASA), calculated independently for each conformer.
-* **Implementation:** `ensemblelab.convergence.geometry.analyze_geometry`.
+* **Implementation:** `ensemblelab.analysis.geometry.analyze_geometry`.
 * **Radius of gyration:** RDKit `Descriptors3D.RadiusOfGyration` with atomic-mass weighting (`useAtomicMasses=True`). It is reported in angstroms and uses every atom in the molecular graph; explicit hydrogens are included. The value describes mass distribution about the center of mass, not a complete measure of shape or conformational diversity.
 * **SASA:** RDKit FreeSASA with Lee-Richards surface calculation, a 1.4 angstrom probe, and RDKit periodic-table van der Waals radii (`GetRvdw`) supplied as the atomic radii. Results are reported in square angstroms. All atoms represented in the molecular graph are included, including explicit hydrogens. Radii are element-based and are not adjusted for charge, bonding state, or solvent-specific chemistry.
 
@@ -192,7 +198,7 @@ RDKit also exposes geometric anisotropy descriptors such as asphericity. Such a 
 
 ### Eligible torsions and angles
 
-* **Implementation:** `ensemblelab.convergence.torsions.analyze_torsions`.
+* **Implementation:** `ensemblelab.analysis.torsions.analyze_torsions`. The older `Torsion`, `find_heavy_atom_torsions`, and `torsion_angles` helpers remain in the same module, unchanged.
 * A torsion is defined around an acyclic single bond between two heavy atoms, where each central atom has at least one other heavy-atom neighbor. Bonds within rings and terminal heavy-atom bonds are excluded. Amide/ester C–N and C–O single bonds are excluded when the carbon is double-bonded to oxygen. Acyclic single-bond linkages between ring systems remain eligible.
 * The outer atom on either side is the lowest-index heavy-atom neighbor other than the opposite central atom. The four indices are from `ensemble.molecule`; IDs are `torsion_<lower-central-index>_<higher-central-index>`. Thus each central bond has one deterministic representative dihedral even where more than one outer atom could be chosen.
 * RDKit `rdMolTransforms.GetDihedralDeg` calculates angles in degrees from each conformer’s ASE coordinates copied into a private RDKit molecule. Angles are normalized to `[-180, 180)`. Atom count and atomic-number order must match the ensemble molecular graph. The input ASE and RDKit coordinates are not changed.

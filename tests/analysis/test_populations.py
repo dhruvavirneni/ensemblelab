@@ -6,8 +6,10 @@ from dataclasses import replace
 import pytest
 
 from ensemblelab.analysis.clusters import cluster_basins
-from ensemblelab.analysis.populations import BOLTZMANN_CONSTANT_KCAL_MOL_K
-from ensemblelab.convergence.populations import analyze_populations
+from ensemblelab.analysis.populations import (
+	BOLTZMANN_CONSTANT_KCAL_MOL_K,
+	analyze_populations,
+)
 from ensemblelab.generators import generate
 
 

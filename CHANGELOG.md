@@ -4,6 +4,27 @@ All notable changes to EnsembleLab are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [semantic versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+
+- **Package layout:** every conformer/ensemble metric now lives in
+  `ensemblelab.analysis` (`analysis.geometry.analyze_geometry`,
+  `analysis.ensemble_entropy.analyze_entropy`, `analysis.torsions.analyze_torsions`,
+  alongside `analysis.energies` and `analysis.populations`).
+  `ensemblelab.convergence` holds only sampling-convergence machinery. Results
+  are unchanged.
+
+### Deprecated
+
+- `ensemblelab.convergence.energies`, `.populations`, `.entropy`, `.geometry`,
+  and `.torsions` are re-exports of the `analysis` functions and will be
+  removed in 0.4.0.
+
+### Removed
+
+- The empty `ensemblelab.convergence.properties` module.
+
 ## [0.2.0] - 2026-11-24
 
 ### Added

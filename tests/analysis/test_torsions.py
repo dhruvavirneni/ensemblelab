@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 from rdkit.Chem import rdMolTransforms
 
+from ensemblelab.analysis.torsions import analyze_torsions
 from ensemblelab.analysis.torsions import torsion_angles as legacy_torsion_angles
-from ensemblelab.convergence.torsions import analyze_torsions
 from ensemblelab.generators import generate
 
 

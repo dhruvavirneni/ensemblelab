@@ -6,9 +6,9 @@ from dataclasses import replace
 import pytest
 
 from ensemblelab.analysis.clusters import Basin
+from ensemblelab.analysis.ensemble_entropy import analyze_entropy
 from ensemblelab.analysis.entropy import entropy_statistics
 from ensemblelab.analysis.populations import BOLTZMANN_CONSTANT_KCAL_MOL_K
-from ensemblelab.convergence.entropy import analyze_entropy
 from ensemblelab.generators import generate
 
 
