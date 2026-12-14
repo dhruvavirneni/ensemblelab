@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import pytest
 
-from ensemblelab.convergence.energies import analyze_energies
+from ensemblelab.analysis.energies import analyze_energies
 from ensemblelab.generators import Ensemble, generate
 
 

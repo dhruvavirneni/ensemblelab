@@ -13,8 +13,8 @@ try:
 except ImportError:
 	rdFreeSASA = None
 
-import ensemblelab.convergence.geometry as geometry
-from ensemblelab.convergence.geometry import analyze_geometry
+import ensemblelab.analysis.geometry as geometry
+from ensemblelab.analysis.geometry import analyze_geometry
 from ensemblelab.generators import generate
 
 
