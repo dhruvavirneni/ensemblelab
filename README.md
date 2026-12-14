@@ -36,8 +36,9 @@ The core install needs only RDKit, ASE, and NumPy. Optional extras:
 | --- | --- |
 | `pip install -e ".[plot]"` | matplotlib, for RMSD heatmaps and basin plots |
 | `pip install -e ".[notebooks]"` | matplotlib, pandas, ipykernel, for the example notebooks |
+| `pip install -e ".[study]"` | pandas, for the convergence study engine (`ensemblelab.convergence.sampling`) |
 | `pip install -e ".[xtb]"` | tblite, for GFN2-xTB (**Linux only**; see below) |
-| `pip install -e ".[dev]"` | pytest |
+| `pip install -e ".[dev]"` | pytest, pandas |
 
 **Everything at once (recommended on macOS/Windows):** tblite publishes pip wheels for Linux only, so the conda environment is the easiest way to get GFN2-xTB elsewhere:
 
@@ -55,7 +56,7 @@ Optional backends are imported only when used, so `import ensemblelab` always wo
 ```python
 from ensemblelab import RMSDFilter, generate
 from ensemblelab.optimizers import MMFFOptimizer
-from ensemblelab.convergence.populations import analyze_populations
+from ensemblelab.analysis.populations import analyze_populations
 
 ens = generate("CCCCO", n_confs=50)                              # 1-butanol
 ens = MMFFOptimizer().optimize(ens)                              # energies in kcal/mol
@@ -89,7 +90,7 @@ ion.charge   # -1
 | Optimizers and backend setup | [docs/optimization.md](docs/optimization.md) |
 | Filters | [docs/filtering.md](docs/filtering.md) |
 | RMSD and clustering analysis | [docs/analysis.md](docs/analysis.md) |
-| Convergence metrics | [docs/convergence.md](docs/convergence.md) |
+| Ensemble metrics and the convergence study engine | [docs/convergence.md](docs/convergence.md) |
 | Display (`show()`) | [docs/display.md](docs/display.md) |
 
 The [`docs/`](docs/) folder is updated during development and is the most current reference. The [wiki](https://github.com/dhruvavirneni/ensemblelab/wiki) receives periodic batch updates and may lag behind.
