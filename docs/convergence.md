@@ -38,13 +38,19 @@ For each sampling size, I will calculate metrics such as minimum energy, pairwis
  7. test ML model, using molecule input and other quick molecular metrics like logP, etc. etc. as parameters and outputting optimal n (sample size) for effectively using this molecule for ensemble analysis
  8. possibly build a web app interface that maintains records of ML analyses conducted and runs new ones to output n if an inputted molecule hasn't been analyzed by anyone yet (much later)
 
+# Package layout
+
+* `ensemblelab.analysis` holds every metric that describes a conformer or an ensemble (energies, populations, entropy, geometry, torsions). These functions accept an `Ensemble` and an optional ordered subset of its conformers; they have no notion of sample size, subsets drawn for a study, or repeated draws.
+* `ensemblelab.convergence` holds only the sampling-convergence machinery, which calls `analysis`. Currently that is `ensemblelab.convergence.sampling` (see [Subsampling study engine](#subsampling-study-engine)).
+* `ensemblelab.convergence.energies`, `.populations`, `.entropy`, `.geometry`, and `.torsions` are deprecated re-exports of the `analysis` functions below and will be removed in 0.4.0.
+
 # Ensemble-wide analysis modules (to be tracked by convergenced analysis)
 ## Conformer Energies
 
 ### Metric identity and scope
 
 * **Metric:** Per-conformer relative energy and ensemble energy distribution/statistics.
-* **Implementation:** `ensemblelab.convergence.energies.analyze_energies`.
+* **Implementation:** `ensemblelab.analysis.energies.analyze_energies`.
 * **Scope:** One supplied `Ensemble`, or an ordered subset of its conformers. This function analyzes energies only; it does not calculate Boltzmann populations, entropy, cluster statistics, plots, or convergence criteria.
 * **Purpose in convergence runs:** Re-run the analysis on successive ensemble prefixes or subsets to obtain comparable minimum-energy and distribution summaries. A stable minimum is only one convergence signal and does not establish adequate conformational-space coverage.
 
@@ -89,7 +95,7 @@ Only explicitly declared kcal/mol energies are analyzed. Other units require a d
 ### Metric identity and scope
 
 * **Metric:** Energy-derived conformer weights, normalized populations, population entropy, and conformer-level effective ensemble size.
-* **Implementation:** `ensemblelab.analysis.populations.analyze_populations`, re-exported from `ensemblelab.convergence.populations`.
+* **Implementation:** `ensemblelab.analysis.populations.analyze_populations`.
 * **Scope:** One `Ensemble`, or an optional ordered subset of its conformers. This does not calculate cluster-level populations, geometry, torsions, or convergence criteria.
 * **Interpretation:** These are Boltzmann estimates from the supplied conformer energies, not necessarily experimentally accurate solution populations. Effective size counts weighted conformer records, not distinct structural states.
 
@@ -131,7 +137,7 @@ Ordinary Boltzmann weighting of optimized conformer energies assumes equal degen
 ### Metric identity and scope
 
 * **Metric:** Shannon entropy and effective ensemble size from conformer populations, compared with entropy and effective size after aggregating populations by structural cluster.
-* **Implementation:** `ensemblelab.convergence.entropy.analyze_entropy`, using the reusable `ensemblelab.analysis.entropy.entropy_statistics` function.
+* **Implementation:** `ensemblelab.analysis.ensemble_entropy.analyze_entropy`, using the reusable `ensemblelab.analysis.entropy.entropy_statistics` function. (`analyze_entropy` lives in its own module because it depends on `analysis.clusters`, which imports `analysis.entropy`.)
 * **Population source:** Boltzmann populations from `ensemblelab.analysis.populations.analyze_populations`; no separate entropy-specific weighting implementation is used.
 * **Scope:** One `Ensemble` or an ordered conformer subset. This analysis does not generate a new clustering algorithm, population model, or convergence curve.
 
@@ -172,7 +178,7 @@ Conformer-level entropy can be inflated by redundant near-duplicate structures. 
 ### Metric identity and definitions
 
 * **Metrics:** Mass-weighted radius of gyration and solvent-accessible surface area (SASA), calculated independently for each conformer.
-* **Implementation:** `ensemblelab.convergence.geometry.analyze_geometry`.
+* **Implementation:** `ensemblelab.analysis.geometry.analyze_geometry`.
 * **Radius of gyration:** RDKit `Descriptors3D.RadiusOfGyration` with atomic-mass weighting (`useAtomicMasses=True`). It is reported in angstroms and uses every atom in the molecular graph; explicit hydrogens are included. The value describes mass distribution about the center of mass, not a complete measure of shape or conformational diversity.
 * **SASA:** RDKit FreeSASA with Lee-Richards surface calculation, a 1.4 angstrom probe, and RDKit periodic-table van der Waals radii (`GetRvdw`) supplied as the atomic radii. Results are reported in square angstroms. All atoms represented in the molecular graph are included, including explicit hydrogens. Radii are element-based and are not adjusted for charge, bonding state, or solvent-specific chemistry.
 
@@ -186,13 +192,13 @@ The summary reports total and metric-specific valid/invalid conformer counts, me
 
 ### Additional descriptors and limitations
 
-RDKit also exposes geometric anisotropy descriptors such as asphericity. Such a descriptor could complement the size and solvent-exposure measurements, but is not included until its specific research use and comparison with these metrics are established. Radius of gyration and SASA are not convergence criteria and neither independently establishes ensemble diversity or adequate sampling.
+`ensemblelab.analysis.geometry` also provides per-conformer functions with the signature `(molecule, conformer) -> float`: `radius_of_gyration` (identical to the `radius_of_gyration_A` field above), `asphericity` and `eccentricity` (RDKit `Descriptors3D`, read from the RDKit conformer with the same ID), and `max_distance` (largest interatomic distance from ASE coordinates, angstroms). They are the default descriptors of the subsampling study. `analyze_geometry` does not report asphericity or eccentricity; their specific research use and comparison with these metrics is not yet established. Radius of gyration and SASA are not convergence criteria and neither independently establishes ensemble diversity or adequate sampling.
 
 ## Torsional Diversity
 
 ### Eligible torsions and angles
 
-* **Implementation:** `ensemblelab.convergence.torsions.analyze_torsions`.
+* **Implementation:** `ensemblelab.analysis.torsions.analyze_torsions`. The older `Torsion`, `find_heavy_atom_torsions`, and `torsion_angles` helpers remain in the same module, unchanged.
 * A torsion is defined around an acyclic single bond between two heavy atoms, where each central atom has at least one other heavy-atom neighbor. Bonds within rings and terminal heavy-atom bonds are excluded. Amide/ester C–N and C–O single bonds are excluded when the carbon is double-bonded to oxygen. Acyclic single-bond linkages between ring systems remain eligible.
 * The outer atom on either side is the lowest-index heavy-atom neighbor other than the opposite central atom. The four indices are from `ensemble.molecule`; IDs are `torsion_<lower-central-index>_<higher-central-index>`. Thus each central bond has one deterministic representative dihedral even where more than one outer atom could be chosen.
 * RDKit `rdMolTransforms.GetDihedralDeg` calculates angles in degrees from each conformer’s ASE coordinates copied into a private RDKit molecule. Angles are normalized to `[-180, 180)`. Atom count and atomic-number order must match the ensemble molecular graph. The input ASE and RDKit coordinates are not changed.
@@ -208,3 +214,12 @@ Torsional-state coverage uses configurable `state_bin_edges_deg`, which must be 
 The result contains `conformers` (one row for each selected conformer/torsion pair), `torsions` (one record per eligible central bond), and `summary`. Observation rows include source conformer ID/index, torsion ID, central bond, four atom indices, `angle_deg`, validity/status/error, and state-bin ID. Torsion summaries provide valid-observation count, circular mean/resultant/variance, occupied-state count and IDs, state coverage, and bin definitions. Aggregate state counts sum over torsions with at least one valid observation; mean occupied states and mean state coverage likewise exclude torsions without observations. For an empty ensemble, eligible torsions remain represented but their observation counts are zero and statistics/coverage are `None`. Molecules with no eligible torsions return empty torsion and observation lists, zero total occupied states, and `None` aggregate means.
 
 Missing or non-finite coordinates, atom-mapping mismatch, and individual RDKit dihedral failures produce `None` angles and explicit error/status fields; successful observations are retained. A valid 0° angle is distinct from a missing angle. Circular means may be undefined for widely distributed angles. State-bin counts are only one view of torsional sampling and do not imply thermodynamic populations, equal-energy states, conformational diversity completeness, or convergence.
+
+# Subsampling study engine
+
+* **Implementation:** `ensemblelab.convergence.sampling` (requires pandas: `pip install -e ".[study]"`). Moved from `experiments/sampling_convergence/convergence_study.ipynb` without changing results (bit-identical to the notebook functions on the same pool). A slow regression test in `tests/convergence/test_sampling.py` (about 8 minutes) reproduces `experiments/data/results/convergence_study.csv` from the committed cached pools.
+* `load_or_build_pool(name, smiles, pool_size, optimizers, cache_dir)` generates `pool_size` conformers, optimizes them with `HierarchicalOptimizer(optimizers)`, and pickles the result to `pool_cache_path(...)`: `{cache_dir}/{name}_{pool_size}_{methods}_{smiles_hash}_seed{seed}.pkl`, where `smiles_hash` is the first 8 hex digits of the SHA-256 of the RDKit canonical SMILES and `seed` is the ETKDG seed of `generate()` (42). After unpickling, RDKit coordinates are rewritten from the ASE positions (the source of truth), because RDKit's default pickle stores coordinates as float32; without this, asphericity and eccentricity would differ by about 1e-8 between fresh and cached pools. A cached pool whose recorded canonical SMILES does not match raises `ValueError`. The key does not include optimizer settings other than `method`.
+* `conformer_table(pool, descriptors=None)` returns one row per pool conformer (index `id`) with `energy` and one column per descriptor. `descriptors` maps names to `(molecule, conformer) -> float` callables; the default `DEFAULT_CONFORMER_DESCRIPTORS` is radius of gyration, asphericity, eccentricity, and max distance.
+* `subset_metrics(pool, table, subset_ids, e_ref, temperature=298.15, window=3.0, dedup_cutoff=0.5)` wraps the subset as an `Ensemble`, removes near-duplicates with `RMSDFilter(cutoff=dedup_cutoff, heavy_atoms_only=True)`, recomputes Boltzmann populations within the deduplicated subset (relative to the subset minimum), and returns population-weighted descriptor averages plus `lowest_energy_rel` (kcal/mol relative to `e_ref`), `top_population`, `n_effective`, and `n_within_3kcal` (count within `window` kcal/mol; the name is fixed).
+* `subsample_study(name, pool, table, sample_sizes=(5, 10, 25, 50, 100, 250, 500), n_draws=10, seed=0, *, temperature, window, dedup_cutoff)` evaluates `n_draws` random subsets (without replacement, `np.random.default_rng(seed)`) at each size below the pool size and one at the full pool, returning a long table with columns `molecule`, `N`, `draw`, `metric`, `value`.
+* The full pool is a reference, not ground truth. The engine produces metric-versus-N curves only; convergence criteria are not part of it.
