@@ -1,5 +1,6 @@
 """Tests for the subsampling convergence study engine."""
 
+import pickle
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +13,7 @@ from ensemblelab.convergence.sampling import (
 	DEFAULT_CONFORMER_DESCRIPTORS,
 	conformer_table,
 	load_or_build_pool,
+	pool_cache_path,
 	subsample_study,
 	subset_metrics,
 )
@@ -120,9 +122,11 @@ def test_subsample_study_shape_and_reproducibility(butane_pool):
 
 def test_load_or_build_pool_builds_then_reuses_cache(tmp_path):
 	pool = load_or_build_pool("ethanol test", "CCO", 3, [MMFFOptimizer()], tmp_path)
-	path = tmp_path / "ethanol_test_3_MMFF.pkl"
+	path = pool_cache_path("ethanol test", "OCC", 3, [MMFFOptimizer()], tmp_path)
 
 	assert path.exists()
+	assert path.name.startswith("ethanol_test_3_MMFF_")
+	assert path.name.endswith("_seed42.pkl")
 	assert len(pool.conformers) == 3
 	cached = load_or_build_pool("ethanol test", "CCO", 3, [MMFFOptimizer()], tmp_path)
 	assert [c.energy for c in cached.conformers] == [c.energy for c in pool.conformers]
@@ -149,11 +153,38 @@ def test_cached_pool_rdkit_coordinates_equal_ase_positions(tmp_path):
 		assert eccentricity(fresh.molecule, fresh_conformer) == eccentricity(cached.molecule, cached_conformer)
 
 
+def test_cache_key_depends_on_canonical_smiles(tmp_path):
+	optimizers = [MMFFOptimizer()]
+	ethanol = pool_cache_path("x", "CCO", 3, optimizers, tmp_path)
+
+	assert pool_cache_path("x", "OCC", 3, optimizers, tmp_path) == ethanol
+	assert pool_cache_path("x", "CCCO", 3, optimizers, tmp_path) != ethanol
+	with pytest.raises(ValueError, match="Could not parse SMILES"):
+		pool_cache_path("x", "not a smiles", 3, optimizers, tmp_path)
+
+
+def test_cached_pool_with_mismatched_smiles_is_rejected(tmp_path):
+	pool = load_or_build_pool("x", "CCO", 2, [MMFFOptimizer()], tmp_path)
+	pool.metadata["canonical_smiles"] = "CCCO"
+	pool_cache_path("x", "CCO", 2, [MMFFOptimizer()], tmp_path).write_bytes(pickle.dumps(pool))
+
+	with pytest.raises(ValueError, match="was built from"):
+		load_or_build_pool("x", "CCO", 2, [MMFFOptimizer()], tmp_path)
+
+
+def test_committed_pool_caches_use_the_current_key():
+	if not CACHE_DIR.exists():
+		pytest.skip("committed convergence pools are unavailable")
+	for name, smiles in STUDY_MOLECULES.items():
+		assert pool_cache_path(name, smiles, 500, [MMFFOptimizer()], CACHE_DIR).exists()
+
+
 @pytest.mark.slow
 def test_subsample_study_reproduces_committed_results():
 	"""The library engine reproduces the committed results row for row (about 8 minutes)."""
 	if not REFERENCE_CSV.exists() or not all(
-		any(CACHE_DIR.glob(f"{name.replace(' ', '_')}_500_MMFF*.pkl")) for name in STUDY_MOLECULES
+		pool_cache_path(name, smiles, 500, [MMFFOptimizer()], CACHE_DIR).exists()
+		for name, smiles in STUDY_MOLECULES.items()
 	):
 		pytest.skip("committed convergence pools or reference CSV are unavailable")
 

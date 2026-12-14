@@ -18,11 +18,12 @@ missing from every subset.
 This module only produces metric-versus-N data. Turning curves into
 convergence sizes (criteria, tolerances) is deliberately not done here.
 
-Requires pandas (``pip install pandas``).
+Requires pandas (``pip install "ensemblelab[study]"``).
 """
 
 from __future__ import annotations
 
+import hashlib
 import pickle
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import replace
@@ -36,7 +37,7 @@ try:
 except ImportError as exc:  # pragma: no cover - depends on the environment
 	raise ImportError(
 		"ensemblelab.convergence.sampling requires pandas. "
-		"Install it with `pip install pandas`."
+		'Install it with `pip install "ensemblelab[study]"` (or `pip install pandas`).'
 	) from exc
 from rdkit import Chem
 
@@ -48,7 +49,13 @@ from ensemblelab.analysis.geometry import (
 )
 from ensemblelab.analysis.populations import DEFAULT_TEMPERATURE_K, analyze_populations
 from ensemblelab.filters import RMSDFilter
-from ensemblelab.generators import Conformer, Ensemble, generate, sync_rdkit_from_atoms
+from ensemblelab.generators import (
+	GENERATION_RANDOM_SEED,
+	Conformer,
+	Ensemble,
+	generate,
+	sync_rdkit_from_atoms,
+)
 
 ConformerDescriptor = Callable[[Chem.Mol, Conformer], float]
 """A per-conformer observable: ``(molecule, conformer) -> float``."""
@@ -75,6 +82,35 @@ RDKit conformer with the same ID. See :mod:`ensemblelab.analysis.geometry`.
 _RESERVED_COLUMNS = frozenset({"id", "energy"})
 
 
+def _canonical_smiles(smiles: str) -> str:
+	molecule = Chem.MolFromSmiles(smiles) if isinstance(smiles, str) and smiles else None
+	if molecule is None:
+		raise ValueError(f"Could not parse SMILES: {smiles!r}")
+	return Chem.MolToSmiles(molecule, canonical=True)
+
+
+def pool_cache_path(
+	name: str,
+	smiles: str,
+	pool_size: int,
+	optimizers: Sequence[Any],
+	cache_dir: str | Path,
+) -> Path:
+	"""Cache file used by :func:`load_or_build_pool` for these settings.
+
+	``{cache_dir}/{name}_{pool_size}_{methods}_{smiles_hash}_seed{seed}.pkl``:
+	spaces in ``name`` become ``_``, ``methods`` joins the optimizers'
+	``method`` names with ``_``, ``smiles_hash`` is the first 8 hex digits of
+	the SHA-256 of the RDKit canonical SMILES, and ``seed`` is the ETKDG seed
+	used by :func:`~ensemblelab.generators.generate`. For example
+	``n-octanol_500_MMFF_6c1788a2_seed42.pkl``.
+	"""
+	tag = "_".join(optimizer.method for optimizer in optimizers)
+	digest = hashlib.sha256(_canonical_smiles(smiles).encode("utf-8")).hexdigest()[:8]
+	filename = f"{name.replace(' ', '_')}_{pool_size}_{tag}_{digest}_seed{GENERATION_RANDOM_SEED}.pkl"
+	return Path(cache_dir) / filename
+
+
 def load_or_build_pool(
 	name: str,
 	smiles: str,
@@ -84,9 +120,9 @@ def load_or_build_pool(
 ) -> Ensemble:
 	"""Return an optimized conformer pool, generating it once and caching it.
 
-	The cache file is ``{cache_dir}/{name with spaces as _}_{pool_size}_{tag}.pkl``,
-	where ``tag`` joins the optimizers' ``method`` names with ``_`` (for example
-	``n-octanol_500_MMFF.pkl``). If the file exists it is unpickled; otherwise
+	The cache file is :func:`pool_cache_path`, keyed by name, pool size,
+	optimizer methods, canonical SMILES (hashed) and generation seed. If the
+	file exists it is unpickled; otherwise
 	``generate(smiles, n_confs=pool_size)`` is optimized with
 	``HierarchicalOptimizer(optimizers)`` and pickled to that path.
 
@@ -99,17 +135,27 @@ def load_or_build_pool(
 
 	Notes
 	-----
-	The cache key does not include the SMILES, the generation seed, or
-	optimizer settings other than ``method``; delete the file to force a
-	rebuild after changing any of them. Unpickling runs arbitrary code, so only
-	load cache files you created.
+	The cache key does not include optimizer settings other than ``method``
+	(for example force-field variant or solvent); delete the file to force a
+	rebuild after changing them. Unpickling runs arbitrary code, so only load
+	cache files you created.
+
+	Raises
+	------
+	ValueError
+		If ``smiles`` cannot be parsed, or a cached pool's recorded canonical
+		SMILES does not match ``smiles``.
 	"""
 	from ensemblelab.optimizers import HierarchicalOptimizer
 
-	tag = "_".join(optimizer.method for optimizer in optimizers)
-	path = Path(cache_dir) / f"{name.replace(' ', '_')}_{pool_size}_{tag}.pkl"
+	path = pool_cache_path(name, smiles, pool_size, optimizers, cache_dir)
 	if path.exists():
 		pool = pickle.loads(path.read_bytes())
+		recorded = pool.metadata.get("canonical_smiles")
+		if recorded is not None and _canonical_smiles(recorded) != _canonical_smiles(smiles):
+			raise ValueError(
+				f"cached pool {path.name} was built from {recorded!r}, not {smiles!r}."
+			)
 		for conformer in pool.conformers:
 			sync_rdkit_from_atoms(pool.molecule, conformer.id, conformer.atoms)
 		return pool
@@ -294,6 +340,7 @@ __all__ = [
 	"ConformerDescriptor",
 	"conformer_table",
 	"load_or_build_pool",
+	"pool_cache_path",
 	"subsample_study",
 	"subset_metrics",
 ]

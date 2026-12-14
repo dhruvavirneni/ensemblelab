@@ -36,8 +36,9 @@ The core install needs only RDKit, ASE, and NumPy. Optional extras:
 | --- | --- |
 | `pip install -e ".[plot]"` | matplotlib, for RMSD heatmaps and basin plots |
 | `pip install -e ".[notebooks]"` | matplotlib, pandas, ipykernel, for the example notebooks |
+| `pip install -e ".[study]"` | pandas, for the convergence study engine (`ensemblelab.convergence.sampling`) |
 | `pip install -e ".[xtb]"` | tblite, for GFN2-xTB (**Linux only**; see below) |
-| `pip install -e ".[dev]"` | pytest |
+| `pip install -e ".[dev]"` | pytest, pandas |
 
 **Everything at once (recommended on macOS/Windows):** tblite publishes pip wheels for Linux only, so the conda environment is the easiest way to get GFN2-xTB elsewhere:
 

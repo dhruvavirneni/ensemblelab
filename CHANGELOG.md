@@ -18,6 +18,11 @@ All notable changes to EnsembleLab are recorded here. The format follows
   `experiments/data/results/convergence_study.csv`.
 - Per-conformer geometry functions `radius_of_gyration`, `asphericity`,
   `eccentricity`, and `max_distance` in `ensemblelab.analysis.geometry`.
+- `study` extra (`pip install -e ".[study]"`) for pandas; pandas is also in
+  `dev`, so the engine tests run in CI. CI skips `slow`-marked tests
+  (`pytest -m "not slow"`); run them locally with `pytest -m slow`.
+- `GENERATION_RANDOM_SEED` in `ensemblelab.generators` (the ETKDG seed, 42,
+  previously a literal; behaviour unchanged).
 
 ### Fixed
 
@@ -37,6 +42,19 @@ All notable changes to EnsembleLab are recorded here. The format follows
   alongside `analysis.energies` and `analysis.populations`).
   `ensemblelab.convergence` holds only sampling-convergence machinery. Results
   are unchanged.
+- **Radius of gyration on invalid coordinates:** the new per-conformer
+  `analysis.geometry.radius_of_gyration` raises `ValueError` where
+  `analyze_geometry` reports the conformer as invalid (`None`). Previously the
+  study notebook took that `None` (NaN), and pandas' weighted sums silently
+  skipped it; the engine now fails loudly instead. Results on valid pools are
+  unchanged.
+- **Pool cache key:** `load_or_build_pool` cache files are now named
+  `{name}_{pool_size}_{methods}_{smiles_hash}_seed{seed}.pkl` (see
+  `pool_cache_path`), and a cached pool whose recorded SMILES does not match
+  raises `ValueError`. The three committed pools in
+  `experiments/data/processed/convergence/` were renamed to the new key
+  (their recorded seed, 42, and canonical SMILES were checked); older cache
+  files with the previous names are no longer found and would be rebuilt.
 
 ### Deprecated
 
@@ -46,7 +64,8 @@ All notable changes to EnsembleLab are recorded here. The format follows
 
 ### Removed
 
-- The empty `ensemblelab.convergence.properties` module.
+- The empty `ensemblelab.convergence.properties` module and the unused
+  `ensemblelab.analysis.descriptors` stub.
 
 ## [0.2.0] - 2026-11-24
 

@@ -60,9 +60,9 @@ src/ensemblelab/
   analysis/          # every conformer/ensemble metric; no notion of N, subsets drawn for a study, or draws
     energies.py, populations.py, entropy.py (entropy_statistics), ensemble_entropy.py (analyze_entropy),
     geometry.py (analyze_geometry + per-conformer radius_of_gyration/asphericity/eccentricity/max_distance),
-    torsions.py (analyze_torsions + legacy torsion_angles), rmsd.py, clusters.py, descriptors.py (unused stub)
+    torsions.py (analyze_torsions + legacy torsion_angles), rmsd.py, clusters.py
   convergence/       # sampling-convergence machinery only; calls analysis (Part 2)
-    sampling.py      # subsampling study engine (requires pandas)
+    sampling.py      # subsampling study engine (requires pandas: the `study` extra)
     energies.py, populations.py, entropy.py, geometry.py, torsions.py   # deprecated re-exports of analysis, removed in 0.4.0
   display/           # read-only text summaries and viewers used by show()
   io.py              # placeholder
@@ -208,7 +208,7 @@ Each module must have documented assumptions, consistent interfaces, and focused
 
 ### Phase B — Build a Pilot Dataset
 
-Experiment orchestration belongs in `src/experiments/sampling_convergence/`, separate from reusable library functionality.
+Experiment orchestration belongs in `experiments/sampling_convergence/` (repository root, outside the package), separate from reusable library functionality; the reusable study engine is `ensemblelab.convergence.sampling`.
 
 Start with a small, chemically diverse test set, targeting 25–50 molecules if feasible.
 
@@ -263,18 +263,19 @@ Evaluate this adaptive workflow against a fixed sampling strategy. Treat predict
 ## Experiment files
 
 ```text
-src/experiments/sampling_convergence/
-├── config.yaml
-├── convergence_study.ipynb
-├── data/
-│   ├── checkpoints.csv
-│   └── molecules.csv
-└── results/
-    ├── cluster_metrics.csv
-    ├── conformer_metrics.csv
-    ├── convergence_metrics.csv
-    └── molecule_summary.csv
+experiments/
+├── sampling_convergence/
+│   ├── config.yaml                      # empty placeholder; settings live in the notebook config cell
+│   ├── convergence_study.ipynb          # calls ensemblelab.convergence.sampling; plots; exploratory convergence_n
+│   ├── docs/convergence_results.md      # pilot write-up
+│   └── results/*.png                    # figures used by the write-up
+└── data/
+    ├── processed/convergence/           # cached optimized pools: {name}_{pool_size}_{methods}_{smiles_hash}_seed{seed}.pkl
+    ├── results/convergence_study.csv    # long table: molecule, N, draw, metric, value
+    └── figures/                         # notebook-generated figures
 ```
+
+Not yet present: a molecule table, checkpoints, and per-conformer/cluster/molecule-level result tables. Cached pools are pickles; `load_or_build_pool` restores RDKit coordinates from ASE after loading.
 
 ## Research standards
 
@@ -303,12 +304,12 @@ These add to the library-wide scientific conventions in Part 1.
 * **Validation:** `tests/analysis/test_energies.py` covers hand-verifiable values, invalid/missing data, empty/equal/single cases, stable ordering/subsets, non-mutation, units, schema, and CSV serialization. `tests/analysis/test_populations.py` covers known distributions, entropy/effective size, invalid inputs, underflow, temperatures, immutability, CSV serialization, and existing basin-population compatibility.
 * **Conformer/cluster entropy:** Implemented in `ensemblelab.analysis.ensemble_entropy.analyze_entropy`, using `analysis.entropy.entropy_statistics`, Boltzmann populations, and `analysis.clusters.cluster_basins`/`Basin`. Cluster entropy is reported only for complete, non-overlapping membership of the analyzed conformers. Computed RMSD method, metric, and cutoff are recorded; supplied basins do not carry provenance, so their method/cutoff are reported as supplied/unavailable. Existing `basin_entropy` delegates to the shared entropy helper.
 * **Entropy validation:** `tests/analysis/test_entropy.py` covers known distributions, basin aggregation, invalid and zero populations, empty/all-invalid data, incomplete/overlapping assignments, generated clustering metadata, CSV compatibility, and non-mutation.
-* **Structural geometry:** Implemented in `ensemblelab.analysis.geometry.analyze_geometry`. It calculates mass-weighted radius of gyration (RDKit `Descriptors3D.RadiusOfGyration`, angstroms) and SASA (RDKit FreeSASA Lee-Richards, RDKit periodic-table van der Waals radii, 1.4 angstrom probe, square angstroms). It accepts ordered subsets of ensemble-owned conformers, reads ASE coordinates, validates atom order, calculates on private RDKit copies, and reports metric-specific status/error and distribution summaries. FreeSASA absence is explicitly reported as unavailable; no approximation is substituted. The same module provides per-conformer `(molecule, conformer) -> float` functions `radius_of_gyration` (same value as `analyze_geometry`; raises where `analyze_geometry` reports invalid), `asphericity`, `eccentricity` (RDKit `Descriptors3D`, read from the RDKit conformer with the same ID), and `max_distance` (ASE coordinates, angstroms).
+* **Structural geometry:** Implemented in `ensemblelab.analysis.geometry.analyze_geometry`. It calculates mass-weighted radius of gyration (RDKit `Descriptors3D.RadiusOfGyration`, angstroms) and SASA (RDKit FreeSASA Lee-Richards, RDKit periodic-table van der Waals radii, 1.4 angstrom probe, square angstroms). It accepts ordered subsets of ensemble-owned conformers, reads ASE coordinates, validates atom order, calculates on private RDKit copies, and reports metric-specific status/error and distribution summaries. FreeSASA absence is explicitly reported as unavailable; no approximation is substituted. The same module provides per-conformer `(molecule, conformer) -> float` functions `radius_of_gyration` (same value as `analyze_geometry`; raises `ValueError` where `analyze_geometry` reports invalid, deliberately), `asphericity`, `eccentricity` (RDKit `Descriptors3D`, read from the RDKit conformer with the same ID), and `max_distance` (ASE coordinates, angstroms).
 * **Geometry validation:** `tests/analysis/test_geometry.py` covers reference calculations, metadata and units, differing geometries, empty/single ensembles, invalid coordinates, independent metric failures, non-finite outputs, unavailable FreeSASA, ordering, CSV serialization, and input immutability.
 * **Torsional metrics:** Implemented in `ensemblelab.analysis.torsions.analyze_torsions` (the legacy `Torsion`/`find_heavy_atom_torsions`/`torsion_angles` helpers are unchanged in the same module). Selects acyclic single bonds between nonterminal heavy atoms, excludes ring bonds and amide/ester C-N/O bonds, and defines one reproducible dihedral per bond using lowest-index outer neighbors. Reports per-conformer angles normalized to [-180, 180), per-torsion circular mean/resultant/variance, and coverage of configurable angular bins (default 12 equal-width 30-degree bins). Failed observations remain missing and explicitly marked; aggregate means exclude torsions without valid observations.
 * **Torsion validation:** `tests/analysis/test_torsions.py` covers RDKit and existing analysis API reference angles, wraparound and undefined circular means, state occupancy/boundaries, invalid edges and coordinates, partial failures, eligibility, ordering, CSV serialization, and input immutability.
-* **Subsampling study engine:** `ensemblelab.convergence.sampling` (moved from the pilot notebook, results unchanged): `load_or_build_pool` (pickle cache keyed by name, pool size and optimizer methods only), `conformer_table` (energy plus pluggable per-conformer descriptors; default radius of gyration, asphericity, eccentricity, max distance), `subset_metrics` (wrap subset → `RMSDFilter` dedup, heavy atoms, default 0.5 Å, per subset → Boltzmann populations within the deduplicated subset, default 298.15 K → population-weighted descriptors, `lowest_energy_rel`, `top_population`, `n_effective`, `n_within_3kcal` with default 3.0 kcal/mol window), and `subsample_study` (sizes below the pool, default 5–250, with 10 draws each from `np.random.default_rng(0)`, plus one full-pool draw; long table `molecule, N, draw, metric, value`). Convergence criteria (N90 and similar) are not implemented in the library; the notebook's `convergence_n` is exploratory and a hand-written `convergence/criteria.py` is planned.
+* **Subsampling study engine:** `ensemblelab.convergence.sampling` (moved from the pilot notebook, results unchanged): `load_or_build_pool` (pickle cache keyed by name, pool size, optimizer methods, canonical-SMILES hash and generation seed via `pool_cache_path`; mismatched recorded SMILES raises), `conformer_table` (energy plus pluggable per-conformer descriptors; default radius of gyration, asphericity, eccentricity, max distance), `subset_metrics` (wrap subset → `RMSDFilter` dedup, heavy atoms, default 0.5 Å, per subset → Boltzmann populations within the deduplicated subset, default 298.15 K → population-weighted descriptors, `lowest_energy_rel`, `top_population`, `n_effective`, `n_within_3kcal` with default 3.0 kcal/mol window), and `subsample_study` (sizes below the pool, default 5–250, with 10 draws each from `np.random.default_rng(0)`, plus one full-pool draw; long table `molecule, N, draw, metric, value`). Convergence criteria (N90 and similar) are not implemented in the library; the notebook's `convergence_n` is exploratory and a hand-written `convergence/criteria.py` is planned.
 * **Deduplication choice:** The study engine deduplicates each subset separately with heavy-atom RMSD. `cluster_basins` (used by `analyze_entropy`) uses all atoms with a strict `<` threshold, while `RMSDFilter` uses `<=`; the two are not interchangeable.
-* **Engine validation:** `tests/convergence/test_sampling.py` has fast smoke tests on butane/ethanol/butanol (table columns and values, custom descriptors, subset metrics, draw structure and reproducibility, cache build/reuse, RDKit coordinates equal ASE positions after a cache round-trip) and a `slow`-marked regression test (about 8 min) that reproduces `experiments/data/results/convergence_study.csv` from the committed pools (`rtol=1e-10`, `atol=0`). `tests/convergence/test_deprecated_imports.py` checks the deprecated re-exports.
+* **Engine validation:** `tests/convergence/test_sampling.py` has fast smoke tests on butane/ethanol/butanol (table columns and values, custom descriptors, subset metrics, draw structure and reproducibility, cache build/reuse, RDKit coordinates equal ASE positions after a cache round-trip) and a `slow`-marked regression test (about 8 min) that reproduces `experiments/data/results/convergence_study.csv` from the committed pools (`rtol=1e-10`, `atol=0`). `tests/convergence/test_deprecated_imports.py` checks the deprecated re-exports. CI runs `pytest -m "not slow"` with pandas installed via the `dev` extra; run `pytest -m slow` locally.
 * **Cached pool precision:** RDKit's default pickle stores conformer coordinates as float32 while ASE keeps float64. `load_or_build_pool` restores RDKit coordinates from ASE (the source of truth) after unpickling; any other code that unpickles an `Ensemble` must do the same before reading RDKit coordinates. `convergence_study.csv` was regenerated after this fix (only n-octanol asphericity/eccentricity changed, by at most 6e-9; `docs/RESEARCH_LOG.md`, Entry 5).
 * **Limitations / next step:** Unit conversion and degeneracy factors are unsupported. Boltzmann estimates do not account automatically for conformational entropy, vibrational effects, solvent, sampling incompleteness, or duplicate physical states. Entropy is in nats and effective size is conformer- or cluster-state count conditional on population and clustering assumptions. Radius of gyration and SASA alone do not measure conformational diversity. Asphericity and eccentricity are used as study descriptors but are not reported by `analyze_geometry`; their research justification relative to radius of gyration is not yet established. Equal-width torsion bins are not chemically equivalent or equal-energy states. Additional ensemble properties and overall convergence modules remain unimplemented; implement properties next.

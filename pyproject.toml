@@ -39,7 +39,10 @@ Issues = "https://github.com/dhruvavirneni/ensemblelab/issues"
 [project.optional-dependencies]
 dev = [
 	"pytest>=8",
+	"pandas>=2.0",
 ]
+# Subsampling convergence study engine (ensemblelab.convergence.sampling).
+study = ["pandas>=2.0"]
 # Plotting helpers (rmsd_heatmap, plot_basin_analysis). Imported lazily.
 plot = ["matplotlib>=3.8"]
 # Everything needed to run the repository notebooks in Jupyter / VS Code.
