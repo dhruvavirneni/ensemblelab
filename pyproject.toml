@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ensemblelab"
-version = "0.2.0"
+version = "0.3.0"
 description = "Tools for studying how conformer sampling size affects ensemble-level molecular properties."
 dynamic = ["readme"]
 requires-python = ">=3.10"
