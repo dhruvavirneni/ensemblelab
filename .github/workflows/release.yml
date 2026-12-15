@@ -1,0 +1,131 @@
+name: release
+
+# Builds the sdist and wheel, checks them, and smoke-tests the wheel in a clean
+# virtual environment.
+#
+# - Pull requests that touch packaging: build and check only, nothing is uploaded.
+# - Manual run (Actions tab, "Run workflow"): build, then upload to TestPyPI only.
+#   Used for the one-time pipeline dry run described in RELEASING.md.
+# - Pushing a version tag such as v0.3.0: build, upload to TestPyPI, then wait
+#   for a required reviewer to approve the "pypi" environment before the same
+#   files go to the real PyPI.
+#
+# Uploads use PyPI Trusted Publishing (OIDC), so no API tokens are stored here.
+
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths:
+      - "pyproject.toml"
+      - "README.md"
+      - "src/**"
+      - ".github/workflows/release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and check distributions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check the tag matches the version in pyproject.toml
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match pyproject.toml version ${version} (expected tag v${version})."
+            exit 1
+          fi
+
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install --upgrade pip build twine
+          python -m build
+
+      - name: Check metadata and README rendering
+        run: python -m twine check --strict dist/*
+
+      - name: List what went into the distributions
+        run: |
+          ls -l dist/
+          python -m zipfile -l dist/*.whl
+          tar -tzf dist/*.tar.gz
+
+      - name: Smoke-test the wheel in a clean environment
+        run: |
+          python -m venv /tmp/smoke
+          /tmp/smoke/bin/python -m pip install --upgrade pip
+          /tmp/smoke/bin/python -m pip install dist/*.whl
+          cd /tmp
+          /tmp/smoke/bin/python - <<'PY'
+          from importlib.metadata import version
+
+          import ensemblelab
+          from ensemblelab import MMFFOptimizer, generate
+          from ensemblelab.generators import setup
+
+          print("ensemblelab", version("ensemblelab"), "from", ensemblelab.__file__)
+
+          ensemble = generate("CCO", n_confs=3)
+          assert len(ensemble.conformers) == 3, ensemble
+
+          # MMFF only: the default GFN2-xTB step needs the optional tblite extra.
+          ensemble = setup("CCO", 5, optimizers=[MMFFOptimizer()])
+          assert len(ensemble.conformers) >= 1, ensemble
+          print("smoke test passed:", len(ensemble.conformers), "conformers after setup()")
+          PY
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  publish-testpypi:
+    name: Publish to TestPyPI
+    needs: build
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/ensemblelab
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: publish-testpypi
+    # Tag pushes only. The "pypi" environment has required reviewers, so this
+    # job waits for approval in the Actions tab before it uploads anything.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/ensemblelab
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+      - uses: pypa/gh-action-pypi-publish@release/v1

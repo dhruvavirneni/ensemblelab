@@ -1,19 +1,27 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27", "hatch-fancy-pypi-readme>=24.1"]
 build-backend = "hatchling.build"
 
 [project]
 name = "ensemblelab"
 version = "0.2.0"
 description = "Tools for studying how conformer sampling size affects ensemble-level molecular properties."
-readme = "README.md"
+dynamic = ["readme"]
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{ name = "Dhruv Avirneni" }]
+keywords = [
+	"cheminformatics",
+	"computational chemistry",
+	"conformer generation",
+	"conformational ensembles",
+	"rdkit",
+	"ase",
+]
 classifiers = [
 	"Development Status :: 3 - Alpha",
 	"Intended Audience :: Science/Research",
-	"License :: OSI Approved :: MIT License",
 	"Operating System :: OS Independent",
 	"Programming Language :: Python :: 3",
 	"Programming Language :: Python :: 3 :: Only",
@@ -61,6 +69,33 @@ orca = []
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/ensemblelab"]
+
+# Keep the source distribution to the package, its tests, and the files PyPI
+# needs. Notebooks, experiments, cached data, and docs stay in the repository.
+[tool.hatch.build.targets.sdist]
+include = [
+	"/src/ensemblelab",
+	"/tests",
+	"/README.md",
+	"/CHANGELOG.md",
+	"/CITATION.cff",
+	"/LICENSE",
+	"/pyproject.toml",
+]
+exclude = ["*.ipynb", "__pycache__"]
+
+# PyPI renders README.md, but its relative links (docs/, LICENSE, ...) would
+# point nowhere there, so they are rewritten to GitHub URLs at build time.
+# The README in the repository is not changed.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.fragments]]
+path = "README.md"
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '\]\((?!https?://|#|mailto:)([^)\s]+)\)'
+replacement = '](https://github.com/dhruvavirneni/ensemblelab/blob/main/\1)'
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
