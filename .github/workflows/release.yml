@@ -70,7 +70,7 @@ jobs:
           from importlib.metadata import version
 
           import ensemblelab
-          from ensemblelab import MMFFOptimizer, generate
+          from ensemblelab import MMFFOptimizer, PopulationFilter, generate
           from ensemblelab.generators import setup
 
           print("ensemblelab", version("ensemblelab"), "from", ensemblelab.__file__)
@@ -79,7 +79,13 @@ jobs:
           assert len(ensemble.conformers) == 3, ensemble
 
           # MMFF only: the default GFN2-xTB step needs the optional tblite extra.
-          ensemble = setup("CCO", 5, optimizers=[MMFFOptimizer()])
+          # Filters are explicit so this checks packaging, not setup()'s defaults.
+          ensemble = setup(
+              "CCO",
+              5,
+              optimizers=[MMFFOptimizer()],
+              filters=[PopulationFilter(cumulative_cutoff=0.99)],
+          )
           assert len(ensemble.conformers) >= 1, ensemble
           print("smoke test passed:", len(ensemble.conformers), "conformers after setup()")
           PY
