@@ -56,6 +56,7 @@ from ensemblelab.generators import (
 	generate,
 	sync_rdkit_from_atoms,
 )
+from ensemblelab.io import to_dataframe
 
 ConformerDescriptor = Callable[[Chem.Mol, Conformer], float]
 """A per-conformer observable: ``(molecule, conformer) -> float``."""
@@ -184,10 +185,17 @@ def conformer_table(
 	Returns
 	-------
 	pandas.DataFrame
-		Indexed by conformer ``id``, with an ``energy`` column (the conformer's
-		stored energy, kcal/mol for the library optimizers; missing energies
-		become NaN) followed by one column per descriptor, in mapping order.
-		Exceptions raised by a descriptor propagate.
+		Indexed by conformer ``id``, with an ``energy`` column (kcal/mol;
+		missing energies become NaN) followed by one column per descriptor, in
+		mapping order. Exceptions raised by a descriptor propagate.
+
+	Notes
+	-----
+	Built from :func:`ensemblelab.io.to_dataframe`, so a finite energy that is
+	not in kcal/mol raises ``ValueError``, and descriptor names may not
+	collide with its columns (``conformer_id``, ``energy``, ``relative_energy``,
+	``population``, ``optimization_method``, ``optimization_converged``) or
+	with ``id``.
 	"""
 	if descriptors is None:
 		descriptors = DEFAULT_CONFORMER_DESCRIPTORS
@@ -195,13 +203,10 @@ def conformer_table(
 	if reserved:
 		raise ValueError(f"descriptor names {sorted(reserved)} are reserved.")
 
-	rows = []
-	for conformer in pool.conformers:
-		row: dict[str, Any] = {"id": conformer.id, "energy": conformer.energy}
-		for descriptor_name, descriptor in descriptors.items():
-			row[descriptor_name] = descriptor(pool.molecule, conformer)
-		rows.append(row)
-	return pd.DataFrame(rows).set_index("id")
+	frame = to_dataframe(pool, descriptors=descriptors)
+	table = frame.set_index("conformer_id")[["energy", *descriptors]]
+	table.index.name = "id"
+	return table
 
 
 def subset_metrics(

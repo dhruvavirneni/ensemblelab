@@ -82,6 +82,28 @@ ion = generate("CC(=O)[O-]", n_confs=25)
 ion.charge   # -1
 ```
 
+## Bring your own conformers
+
+Already have conformers from CREST, OMEGA, or your own pipeline? Import them instead of regenerating. Geometries must include explicit hydrogens, and energies are converted to kcal/mol:
+
+```python
+from ensemblelab import Ensemble, read_sdf
+
+ens = read_sdf("conformers.sdf", energy_prop="energy", energy_unit="hartree")
+ens = Ensemble.from_mol(mol)   # an RDKit Mol with explicit H and 3D conformers
+```
+
+## Get results out
+
+```python
+from ensemblelab import write_sdf
+
+df = ens.to_dataframe()          # energy, relative energy, Boltzmann population per conformer (needs pandas)
+write_sdf(ens, "analyzed.sdf")   # one record per conformer, results as SD properties
+```
+
+See [docs/io.md](docs/io.md) for units, precision, the hydrogen rule, and provenance.
+
 ## Documentation
 
 | Topic | |
@@ -89,6 +111,7 @@ ion.charge   # -1
 | Generation, `Ensemble`/`Conformer`, ions | [docs/generation.md](docs/generation.md) |
 | Optimizers and backend setup | [docs/optimization.md](docs/optimization.md) |
 | Filters | [docs/filtering.md](docs/filtering.md) |
+| Import and export (`from_mol`, `read_sdf`, `to_dataframe`, `write_sdf`) | [docs/io.md](docs/io.md) |
 | RMSD and clustering analysis | [docs/analysis.md](docs/analysis.md) |
 | Ensemble metrics and the convergence study engine | [docs/convergence.md](docs/convergence.md) |
 | Display (`show()`) | [docs/display.md](docs/display.md) |

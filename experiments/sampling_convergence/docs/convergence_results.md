@@ -24,7 +24,7 @@ properties stop changing?
 ![Converged N by molecule & metric](../results/ba_dec_n-oct_convergence.png)
 **Figure 2.** N_conformers at convergence of eight metrics for benzoic acid, decanol, and n-octanol.500 = did not converge within the tested range
 
-*Find raw metric processing dataset in experiments/data/results/convergence_study.csv
+*Find raw metric processing dataset in experiments/sampling_convergence/results/convergence_study.csv
 
 ## Observations
 

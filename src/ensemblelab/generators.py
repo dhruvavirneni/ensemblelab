@@ -11,7 +11,7 @@ from ase import Atoms
 from rdkit import Chem, rdBase
 from rdkit.Chem import AllChem
 
-from .filters import BaseFilter, CompositeFilter, PopulationFilter
+from .filters import BaseFilter, CompositeFilter, EnergyFilter
 
 if TYPE_CHECKING:
     from .optimizers import BaseOptimizer
@@ -146,6 +146,28 @@ class Ensemble:
         methods.
         """
         return generate(smiles, n_confs=n_confs)
+
+    @classmethod
+    def from_mol(cls, mol: Chem.Mol, **kwargs: Any) -> Ensemble:
+        """Create an ensemble from an RDKit molecule with existing 3D conformers.
+
+        Thin wrapper around :func:`ensemblelab.io.from_mol`; see it for the
+        keyword arguments (``energy_prop``, ``energy_unit``, ``smiles``,
+        ``method``), hydrogen and fragment rules, and provenance.
+        """
+        from .io import from_mol
+
+        return from_mol(mol, **kwargs)
+
+    def to_dataframe(self, **kwargs: Any) -> Any:
+        """Per-conformer results as a pandas DataFrame (requires pandas).
+
+        Thin wrapper around :func:`ensemblelab.io.to_dataframe`; see it for
+        ``temperature``, ``descriptors``, and the columns.
+        """
+        from .io import to_dataframe
+
+        return to_dataframe(self, **kwargs)
 
     def get_mol(self) -> Chem.Mol:
         """Return the RDKit molecule associated with this ensemble."""
@@ -309,7 +331,15 @@ def setup(
     filters: Sequence[BaseFilter] | None = None,
     target_conformers: int | None = None,
 ) -> Ensemble:
-    """Quick generation, optimization, and filtration for a new Ensemble."""
+    """Quick generation, optimization, and filtration for a new Ensemble.
+
+    Generates ``n_confs`` conformers, optimizes them with ``optimizers``
+    (default MMFF then GFN2-xTB, which needs tblite), then applies
+    ``filters`` in order. Without ``filters``, ``target_conformers`` keeps
+    the ``target_conformers`` lowest-energy conformers
+    (``EnergyFilter(top_n=target_conformers)``); if both are omitted, the
+    optimized ensemble is returned unfiltered.
+    """
 
     from .optimizers import (
         BaseOptimizer,
@@ -365,7 +395,8 @@ def setup(
 
     if filters is None:
         filters = (
-            PopulationFilter(target_conformers=target_conformers),
+            () if target_conformers is None
+            else (EnergyFilter(top_n=target_conformers),)
         )
 
     ensemble = generate(molecule, n_confs=n_confs)
@@ -376,9 +407,10 @@ def setup(
     ).optimize(ensemble)
 
     # Apply filters sequentially through the composite filter.
-    ensemble = CompositeFilter(
-        filters=tuple(filters)
-    ).apply(ensemble)
+    if filters:
+        ensemble = CompositeFilter(
+            filters=tuple(filters)
+        ).apply(ensemble)
 
     return ensemble
 

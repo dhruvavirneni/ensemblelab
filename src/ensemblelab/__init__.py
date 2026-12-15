@@ -8,6 +8,7 @@ from .filters import (
     RMSDFilter,
 )
 from .generators import Conformer, Ensemble, generate
+from .io import from_mol, read_sdf, to_dataframe, write_sdf
 
 __all__ = [
     "BaseFilter",
@@ -22,7 +23,11 @@ __all__ = [
     "ORCAOptimizer",
     "PopulationFilter",
     "RMSDFilter",
+    "from_mol",
     "generate",
+    "read_sdf",
+    "to_dataframe",
+    "write_sdf",
 ]
 
 

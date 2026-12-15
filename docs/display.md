@@ -11,7 +11,7 @@
 **Overview**
 The default display reports SMILES, explicit atom count, net charge (e.g. `Charge: -1`), spin multiplicity, conformer count, whether energy values are available, the stored optimization method, and one row per conformer. When every conformer has an energy in one unit, the table shows relative energy (Delta E) from the lowest energy conformer; this keeps the comparison compact while the absolute energies remain on each `Conformer`.
 
-Set `history=True` to add a workflow history section. The display renders the chronological provenance log in `metadata["history"]`; generation, optimization, and filtering records may contain different fields, and only populated fields are shown. Set `metadata=True` to add a raw key/value metadata table. Sections can be combined, and `conformers=False` suppresses the default conformer table.
+Set `history=True` to add a workflow history section. The display renders the chronological provenance log in `metadata["history"]`; generation, import, optimization, and filtering records may contain different fields, and only populated fields are shown. Import records show the source path, source method, energy property, and input energy unit (see [io.md](io.md)). Set `metadata=True` to add a raw key/value metadata table. Sections can be combined, and `conformers=False` suppresses the default conformer table.
 
 **Usage**
 ```python

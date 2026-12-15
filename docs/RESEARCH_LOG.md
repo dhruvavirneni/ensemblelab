@@ -117,7 +117,7 @@ And suddenly EnsembleLab's conformational analysis becomes directly relevant to 
 ## Goal(s): Move the convergence study engine into the library and check it reproduces the committed results
 
 ## What I tried:
-- Moved the notebook's study functions into `ensemblelab.convergence.sampling` and added a regression test against `experiments/data/results/convergence_study.csv` (rtol 1e-10).
+- Moved the notebook's study functions into `ensemblelab.convergence.sampling` and added a regression test against `convergence_study.csv` (now `experiments/sampling_convergence/results/convergence_study.csv`; rtol 1e-10).
 
 ## Problems:
 - The regression test failed, and so did the unchanged notebook code: asphericity and eccentricity of benzoic acid and decanol differed from the CSV by up to about 2e-8 (absolute). Every other metric, and all of n-octanol, matched.
