@@ -16,6 +16,9 @@ from .filters import BaseFilter, CompositeFilter, PopulationFilter
 if TYPE_CHECKING:
     from .optimizers import BaseOptimizer
 
+GENERATION_RANDOM_SEED = 42
+"""ETKDGv3 random seed used by :func:`generate` and recorded in its history entry."""
+
 
 @dataclass(slots=True)
 class Conformer:
@@ -111,7 +114,7 @@ def _generation_history(
         "n_generated": n_generated,
         "charge": charge,
         "multiplicity": multiplicity,
-        "random_seed": 42,
+        "random_seed": GENERATION_RANDOM_SEED,
         "rdkit_version": rdBase.rdkitVersion,
     }
 
@@ -244,7 +247,7 @@ def generate(smiles: str, n_confs: int = 25) -> Ensemble:
     canonical_smiles = Chem.MolToSmiles(Chem.RemoveHs(molecule), canonical=True)
 
     params = AllChem.ETKDGv3()
-    params.randomSeed = 42
+    params.randomSeed = GENERATION_RANDOM_SEED
     conformer_ids = tuple(
         int(identifier)
         for identifier in AllChem.EmbedMultipleConfs(

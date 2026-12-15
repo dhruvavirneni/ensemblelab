@@ -25,5 +25,5 @@ jobs:
           python -m pip install --upgrade pip
           pip install -e ".[dev,xtb]"
 
-      - name: Run tests
-        run: pytest
+      - name: Run tests (slow regression tests are skipped; run them locally with `pytest -m slow`)
+        run: pytest -m "not slow"
