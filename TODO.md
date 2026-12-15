@@ -1,5 +1,10 @@
 # TODO
 
+## 0. Releases
+
+- [ ] v0.3.0 Ensemble I/O (`from_mol`, `to_dataframe`, `read_sdf`, `write_sdf`) per `docs/prd/v0.3.0-io.md`
+- [ ] v0.4.0 CCS (projection approximation, ensemble CCS, CCS as a convergence observable)
+
 ## 1. Convergence definitions
 
 Decide these before generating new data. Record them in `docs/convergence_definitions.md`.
@@ -32,7 +37,6 @@ Decide these before generating new data. Record them in `docs/convergence_defini
 - [ ] Run 2,000 to 5,000 conformer pools for n-octanol and decanol
 - [ ] Check whether energy and population metrics flatten
 - [ ] Add results to `docs/convergence_results.md` and a research log entry
-- [ ] Tag v0.2.0
 
 ## 5. Convergence dataset
 
@@ -53,4 +57,5 @@ Decide these before generating new data. Record them in `docs/convergence_defini
 - [ ] Scale dataset to 100 to 500 molecules
 - [ ] Fit each molecule's error curve, E(N) ~ a * N^(-b), and predict a and b
 - [ ] Cost-vs-error selection of N: minimize C(N) + lambda * E(N)
-- [ ] Ion support (charge, multiplicity) and CCS as an observable
+- [x] Ion support (charge, multiplicity), shipped in v0.2.0
+- [ ] CCS as an observable (v0.4.0)

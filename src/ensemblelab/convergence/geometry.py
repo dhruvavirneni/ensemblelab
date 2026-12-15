@@ -2,7 +2,7 @@
 
 This module only re-exports the analysis implementation so existing
 ``ensemblelab.convergence.geometry`` imports keep working. It is deprecated and
-will be removed in 0.4.0.
+will be removed in 0.5.0.
 """
 
 from ensemblelab.analysis.geometry import analyze_geometry

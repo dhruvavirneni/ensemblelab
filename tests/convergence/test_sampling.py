@@ -21,8 +21,9 @@ from ensemblelab.generators import generate
 from ensemblelab.optimizers import MMFFOptimizer
 
 EXPERIMENTS = Path(__file__).resolve().parents[2] / "experiments"
-CACHE_DIR = EXPERIMENTS / "data" / "processed" / "convergence"
-REFERENCE_CSV = EXPERIMENTS / "data" / "results" / "convergence_study.csv"
+STUDY_DIR = EXPERIMENTS / "sampling_convergence"
+CACHE_DIR = STUDY_DIR / "convergence"
+REFERENCE_CSV = STUDY_DIR / "results" / "convergence_study.csv"
 # Molecules in the order the notebook runs them (RUN) to produce the reference CSV.
 STUDY_MOLECULES = {
 	"n-octanol": "CCCCCCCCO",
@@ -173,8 +174,9 @@ def test_cached_pool_with_mismatched_smiles_is_rejected(tmp_path):
 
 
 def test_committed_pool_caches_use_the_current_key():
-	if not CACHE_DIR.exists():
-		pytest.skip("committed convergence pools are unavailable")
+	# The pools are committed to the repository: a missing file is a broken
+	# path or a moved file, not an optional dependency, so fail rather than skip.
+	assert CACHE_DIR.is_dir(), f"committed convergence pools not found in {CACHE_DIR}"
 	for name, smiles in STUDY_MOLECULES.items():
 		assert pool_cache_path(name, smiles, 500, [MMFFOptimizer()], CACHE_DIR).exists()
 
@@ -182,11 +184,10 @@ def test_committed_pool_caches_use_the_current_key():
 @pytest.mark.slow
 def test_subsample_study_reproduces_committed_results():
 	"""The library engine reproduces the committed results row for row (about 8 minutes)."""
-	if not REFERENCE_CSV.exists() or not all(
-		pool_cache_path(name, smiles, 500, [MMFFOptimizer()], CACHE_DIR).exists()
-		for name, smiles in STUDY_MOLECULES.items()
-	):
-		pytest.skip("committed convergence pools or reference CSV are unavailable")
+	assert REFERENCE_CSV.is_file(), f"committed reference CSV not found: {REFERENCE_CSV}"
+	for name, smiles in STUDY_MOLECULES.items():
+		path = pool_cache_path(name, smiles, 500, [MMFFOptimizer()], CACHE_DIR)
+		assert path.is_file(), f"committed convergence pool not found: {path}"
 
 	frames = []
 	for name, smiles in STUDY_MOLECULES.items():

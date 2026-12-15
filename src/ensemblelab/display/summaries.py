@@ -81,6 +81,8 @@ def _history_entry(index: int, entry: Mapping[str, Any]) -> str:
     lines = [f"{index}. {process}"]
     fields = (
         ("method", "Method"),
+        ("source_method", "Source method"),
+        ("source_path", "Source path"),
         ("n_requested", "Requested"),
         ("n_generated", "Generated"),
         ("n_input_conformers", "Input"),
@@ -98,6 +100,8 @@ def _history_entry(index: int, entry: Mapping[str, Any]) -> str:
         ("charge", "Charge"),
         ("multiplicity", "Multiplicity"),
         ("solvent", "Solvent"),
+        ("energy_prop", "Energy property"),
+        ("input_energy_unit", "Input energy unit"),
         ("energy_unit", "Energy unit"),
         ("random_seed", "Random seed"),
     )

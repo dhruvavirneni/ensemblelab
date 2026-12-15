@@ -11,6 +11,6 @@ metric-versus-N tables.
 
 The ``energies``, ``populations``, ``geometry``, ``entropy`` and ``torsions``
 submodules are deprecated re-exports of :mod:`ensemblelab.analysis` and will be
-removed in 0.4.0. Submodules are not imported here, so importing this package
+removed in 0.5.0. Submodules are not imported here, so importing this package
 does not require pandas.
 """

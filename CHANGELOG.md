@@ -8,6 +8,50 @@ All notable changes to EnsembleLab are recorded here. The format follows
 
 ### Added
 
+- **Ensemble I/O** (`ensemblelab.io`, with `from_mol`, `read_sdf`,
+  `to_dataframe`, and `write_sdf` also exported at the top level; see
+  `docs/io.md`):
+  - `from_mol` / `Ensemble.from_mol`: build an ensemble from an RDKit Mol that
+    already has 3D conformers (e.g. from CREST or OMEGA). Conformer IDs are
+    kept and the input Mol is not modified. With `energy_prop`, per-conformer
+    energies are read from a conformer property and converted to kcal/mol from
+    kcal/mol, kJ/mol, hartree, or eV (`energy_unit`; factors from CODATA 2022
+    and exact SI values in `ENERGY_UNITS`). An optional `method=` (e.g.
+    `"crest/gfn2"`) is stored as each conformer's `optimization_method`
+    (default `"imported"`). Raises `ValueError` for hydrogens without
+    coordinates (never added silently; the message suggests
+    `Chem.AddHs(mol, addCoords=True)`), multi-fragment input, no 3D
+    conformers or any 2D-flagged conformer, a conformer missing the energy
+    property or holding a non-numeric value, an unsupported unit, or a
+    `smiles=` that does not match the molecule.
+  - `to_dataframe` / `Ensemble.to_dataframe`: one row per conformer with
+    `conformer_id`, `energy`, `relative_energy`, Boltzmann `population` (at
+    `temperature`), `optimization_method`, and `optimization_converged`, plus
+    optional per-conformer descriptor columns (`(molecule, conformer) -> float`
+    callables). Missing energies give NaN energies and populations. Requires
+    pandas, imported only when called.
+  - `read_sdf` / `write_sdf`: read a multi-record SDF of one molecule's
+    conformers into an ensemble (every record must match the first in atoms,
+    charges, and connectivity; unreadable or mismatched records raise
+    `ValueError` with their index), and write one record per conformer from
+    the ASE coordinates with `conformer_id`, `energy_kcal_mol`,
+    `relative_energy_kcal_mol`, `population`, and `optimization_method`
+    properties (omitted when there is no value). SDF stores four decimal
+    places, so coordinates round-trip to about 1e-4 Å; energies and conformer
+    IDs round-trip exactly.
+  - Imported ensembles record a `process: "import"` history entry (source,
+    source path or method, conformer count, energy property, original energy
+    unit) and the same metadata keys as `generate()`; `show(history=True)`
+    displays the new fields.
+- **PyPI release workflow** (`.github/workflows/release.yml`, steps in
+  `RELEASING.md`): pushing a `v*` tag checks that the tag matches the version
+  in `pyproject.toml`, builds the sdist and wheel, checks them with
+  `twine check --strict`, smoke-tests the wheel in a clean virtual
+  environment, and uploads to TestPyPI. The same files then go to PyPI after a
+  required reviewer approves the `pypi` environment. Uploads use Trusted
+  Publishing (OIDC), so no API tokens are stored. A manual run uploads to
+  TestPyPI only, and pull requests that touch packaging build and check
+  without uploading.
 - **Convergence study engine:** `ensemblelab.convergence.sampling`, moved out of
   the pilot notebook: `load_or_build_pool`, `conformer_table` (pluggable
   per-conformer descriptors), `subset_metrics`, and `subsample_study`. Former
@@ -15,7 +59,7 @@ All notable changes to EnsembleLab are recorded here. The format follows
   RMSD deduplication cutoff) are explicit arguments with the same defaults.
   It is bit-identical to the notebook functions it replaces. Requires pandas.
   A slow regression test reproduces the committed
-  `experiments/data/results/convergence_study.csv`.
+  `experiments/sampling_convergence/results/convergence_study.csv`.
 - Per-conformer geometry functions `radius_of_gyration`, `asphericity`,
   `eccentricity`, and `max_distance` in `ensemblelab.analysis.geometry`.
 - `study` extra (`pip install -e ".[study]"`) for pandas; pandas is also in
@@ -30,9 +74,16 @@ All notable changes to EnsembleLab are recorded here. The format follows
   coordinates as float32, so cached pools had RDKit coordinates up to about
   2e-7 Å away from their float64 ASE positions. `load_or_build_pool` now
   restores RDKit coordinates from ASE after unpickling.
-  `experiments/data/results/convergence_study.csv` was regenerated from the
-  committed pools: 122 n-octanol asphericity/eccentricity values changed by
+  `experiments/sampling_convergence/results/convergence_study.csv` was
+  regenerated from the committed pools: 122 n-octanol asphericity/eccentricity values changed by
   at most 6e-9 (see `docs/RESEARCH_LOG.md`, Entry 5).
+- **`setup()` default filter:** any `setup()` call without `filters=` raised
+  `TypeError`, because the default filter was built as
+  `PopulationFilter(target_conformers=...)`, an argument `PopulationFilter`
+  does not take. Without `filters=`, `target_conformers` now keeps the N
+  lowest-energy conformers (`EnergyFilter(top_n=N)`); with neither, the
+  optimized ensemble is returned unfiltered. `tests/test_setup.py` covers the
+  defaults.
 
 ### Changed
 
@@ -51,16 +102,20 @@ All notable changes to EnsembleLab are recorded here. The format follows
 - **Pool cache key:** `load_or_build_pool` cache files are now named
   `{name}_{pool_size}_{methods}_{smiles_hash}_seed{seed}.pkl` (see
   `pool_cache_path`), and a cached pool whose recorded SMILES does not match
-  raises `ValueError`. The three committed pools in
-  `experiments/data/processed/convergence/` were renamed to the new key
+  raises `ValueError`. The three committed pools (now in
+  `experiments/sampling_convergence/convergence/`) were renamed to the new key
   (their recorded seed, 42, and canonical SMILES were checked); older cache
   files with the previous names are no longer found and would be rebuilt.
+- `convergence.sampling.conformer_table` builds on `to_dataframe`. Results
+  are unchanged; the convergence regression test still passes. Because of
+  this, a finite energy that is not in kcal/mol now raises `ValueError`, and
+  descriptor names may not repeat a `to_dataframe` column.
 
 ### Deprecated
 
 - `ensemblelab.convergence.energies`, `.populations`, `.entropy`, `.geometry`,
   and `.torsions` are re-exports of the `analysis` functions and will be
-  removed in 0.4.0.
+  removed in 0.5.0.
 
 ### Removed
 
