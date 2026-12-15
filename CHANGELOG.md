@@ -6,6 +6,8 @@ All notable changes to EnsembleLab are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
 ### Added
 
 - **Ensemble I/O** (`ensemblelab.io`, with `from_mol`, `read_sdf`,
@@ -121,6 +123,8 @@ All notable changes to EnsembleLab are recorded here. The format follows
 
 - The empty `ensemblelab.convergence.properties` module and the unused
   `ensemblelab.analysis.descriptors` stub.
+
+[0.3.0]: https://github.com/dhruvavirneni/ensemblelab/releases/tag/v0.3.0
 
 ## [0.2.0] - 2026-11-24
 

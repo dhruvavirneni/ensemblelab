@@ -6,7 +6,8 @@ abstract: "Python library for simplified conformational and ensemble analysis, w
 authors:
   - family-names: Avirneni
     given-names: Dhruv
-version: 0.2.0
+version: 0.3.0
+date-released: "2026-12-15"
 license: MIT
 repository-code: "https://github.com/dhruvavirneni/ensemblelab"
 url: "https://github.com/dhruvavirneni/ensemblelab"
