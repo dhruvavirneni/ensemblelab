@@ -22,23 +22,24 @@ It is developed alongside a research question: **how many conformers are enough?
 
 ## Installation
 
-EnsembleLab requires Python 3.10+. It is not on PyPI yet, so install it from a clone:
+EnsembleLab requires Python 3.10+. Install it from PyPI:
 
 ```bash
-git clone https://github.com/dhruvavirneni/ensemblelab.git
-cd ensemblelab
-pip install -e .
+pip install ensemblelab
+pip install "ensemblelab[xtb]"   # GFN2-xTB, Linux only
 ```
+
+For development, clone the repo and run `pip install -e ".[dev]"`.
 
 The core install needs only RDKit, ASE, and NumPy. Optional extras:
 
 | Extra | Adds |
 | --- | --- |
-| `pip install -e ".[plot]"` | matplotlib, for RMSD heatmaps and basin plots |
-| `pip install -e ".[notebooks]"` | matplotlib, pandas, ipykernel, for the example notebooks |
-| `pip install -e ".[study]"` | pandas, for the convergence study engine (`ensemblelab.convergence.sampling`) |
-| `pip install -e ".[xtb]"` | tblite, for GFN2-xTB (**Linux only**; see below) |
-| `pip install -e ".[dev]"` | pytest, pandas |
+| `pip install "ensemblelab[plot]"` | matplotlib, for RMSD heatmaps and basin plots |
+| `pip install "ensemblelab[notebooks]"` | matplotlib, pandas, ipykernel, for the example notebooks |
+| `pip install "ensemblelab[study]"` | pandas, for the convergence study engine (`ensemblelab.convergence.sampling`) |
+| `pip install "ensemblelab[xtb]"` | tblite, for GFN2-xTB (**Linux only**; see below) |
+| `pip install "ensemblelab[dev]"` | pytest, pandas |
 
 **Everything at once (recommended on macOS/Windows):** tblite publishes pip wheels for Linux only, so the conda environment is the easiest way to get GFN2-xTB elsewhere:
 
